@@ -1,0 +1,17 @@
+{
+ "train_seconds": 951.9048092365265,
+ "eval": {
+  "asym": {
+   "mean_delay": 239.357,
+   "max_delay": 670.4,
+   "jain_approach": 0.934,
+   "mean_cost": 0.97
+  },
+  "surge": {
+   "mean_delay": 255.121,
+   "max_delay": 1365.0,
+   "jain_approach": 0.747,
+   "mean_cost": 0.962
+  }
+ }
+}

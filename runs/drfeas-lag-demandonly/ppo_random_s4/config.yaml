@@ -1,0 +1,64 @@
+args:
+  algo: ppo
+  config: null
+  device: cpu
+  eval_episodes: 5
+  eval_scenarios: null
+  scenario: random
+  seed: 4
+  set:
+  - random_pool.max_Y=0.85
+  - lagrangian.enabled=true
+  steps: 800000
+  tag: drfeas-lag-demandonly
+cfg:
+  cost:
+    kind: indicator
+    structural_max_red: null
+    threshold: 90
+  demand_randomization: false
+  env:
+    delta_time: 5
+    fair_alpha: 1.0
+    fair_tau: 60
+    gui: false
+    max_green: 60
+    min_green: 10
+    num_seconds: 3600
+    reward: diff-waiting-time
+    scenario: random
+    yellow_time: 3
+  lagrangian:
+    enabled: true
+    fixed: null
+    lam_init: 0.0
+    lam_max: 20.0
+    lr: 0.01
+    target: 0.05
+  random_pool:
+    high: 850
+    low: 100
+    max_Y: 0.85
+    n: 50
+    seed: 12345
+  sensing:
+    dropout_mode: step
+    dropout_p: 0.0
+    dropout_p_max: 0.0
+    noise_std: 0.0
+    noise_std_max: 0.0
+hyperparams:
+  batch_size: 180
+  clip_range: 0.2
+  ent_coef: 0.01
+  gae_lambda: 0.95
+  gamma: 0.99
+  learning_rate: 0.0003
+  max_grad_norm: 0.5
+  n_epochs: 10
+  n_steps: 720
+  policy_kwargs:
+    net_arch:
+    - 64
+    - 64
+  vf_coef: 0.5

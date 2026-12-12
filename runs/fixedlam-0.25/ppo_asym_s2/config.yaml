@@ -1,0 +1,61 @@
+args:
+  algo: ppo
+  config: null
+  device: cpu
+  eval_episodes: 5
+  eval_scenarios:
+  - surge
+  scenario: asym
+  seed: 2
+  set:
+  - lagrangian.fixed=0.25
+  steps: 300000
+  tag: fixedlam-0.25
+cfg:
+  cost:
+    kind: indicator
+    structural_max_red: null
+    threshold: 90
+  demand_randomization: false
+  env:
+    delta_time: 5
+    fair_alpha: 1.0
+    fair_tau: 60
+    gui: false
+    max_green: 60
+    min_green: 10
+    num_seconds: 3600
+    reward: diff-waiting-time
+    scenario: asym
+    yellow_time: 3
+  lagrangian:
+    enabled: false
+    fixed: 0.25
+    lam_init: 0.0
+    lam_max: 20.0
+    lr: 0.01
+    target: 0.05
+  random_pool:
+    high: 900
+    low: 150
+    n: 50
+    seed: 12345
+  sensing:
+    dropout_mode: step
+    dropout_p: 0.0
+    noise_std: 0.0
+hyperparams:
+  batch_size: 180
+  clip_range: 0.2
+  ent_coef: 0.01
+  gae_lambda: 0.95
+  gamma: 0.99
+  learning_rate: 0.0003
+  max_grad_norm: 0.5
+  n_epochs: 10
+  n_steps: 720
+  policy_kwargs:
+    net_arch:
+    - 64
+    - 64
+  vf_coef: 0.5

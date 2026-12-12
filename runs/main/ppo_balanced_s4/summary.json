@@ -1,0 +1,11 @@
+{
+ "train_seconds": 509.5193545818329,
+ "eval": {
+  "balanced": {
+   "mean_delay": 19.431,
+   "max_delay": 152.4,
+   "jain_approach": 0.995,
+   "mean_cost": 0.061
+  }
+ }
+}

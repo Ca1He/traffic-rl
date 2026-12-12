@@ -30,6 +30,10 @@ report/    references.bib
 ## Reproduce
 All numbers in the report come from the commands below (a laptop CPU, ~6 h in total).
 Training batches skip runs whose `eval.csv` already exists, so they can be resumed.
+`runs/` holds every trained model (`model.zip`) with its config, training curve and evaluation
+results, so all tables and figures can be regenerated without retraining: run the last three rows
+of the table below (`aggregate.py`, `stats.py`, `make_figures.py`), or `eval_robustness.py` to
+re-evaluate the saved models.
 
 | Result | Command | Output |
 |---|---|---|

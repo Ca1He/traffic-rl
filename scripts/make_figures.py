@@ -160,9 +160,12 @@ def fig_tradeoff():
         "PPO [fairshaped-a5]": ("Reward shaping α=5", ("#52514e", "*", "")),
         "PPO [fixedlam-0.025]": ("Fixed λ=0.025", ("#8a8984", "p", "")),
     }
-    offsets = {"Max-Pressure": (5, -3), "Webster": (-12, 8), "PPO": (4, 5), "Lagrangian T=120": (-66, -12),
-               "Lagrangian T=90 (ours)": (6, -3), "Structural R=90": (4, -11), "Reward shaping α=5": (-6, 14),
-               "Fixed λ=0.025": (6, 2)}
+    # Label positions in data coordinates; points in the crowded PPO cluster get a leader line.
+    label_at = {"Max-Pressure": (16.4, 372), "Webster": (27.6, 142), "PPO": (17.6, 236),
+                "Reward shaping α=5": (11.3, 250), "Lagrangian T=120": (19.6, 210),
+                "Fixed λ=0.025": (19.6, 184), "Lagrangian T=90 (ours)": (19.6, 158),
+                "Structural R=90": (22.2, 108)}
+    leader = {"PPO", "Reward shaping α=5", "Lagrangian T=120", "Fixed λ=0.025", "Lagrangian T=90 (ours)"}
     fig, ax = plt.subplots(figsize=(COL_W, 2.5))
     for method, (label, (c, m, _)) in groups.items():
         d = df[(df["method"] == method) & (df["train_scenario"].isin(["asym", "-"]))]
@@ -171,9 +174,12 @@ def fig_tradeoff():
         x, y = d["mean_delay"], d["max_delay"]
         ax.errorbar(x.mean(), y.mean(), xerr=x.std(), yerr=y.std(), color=c, marker=m, ms=5,
                     elinewidth=0.8, capsize=0, markeredgecolor="white", markeredgewidth=0.8)
-        ax.annotate(label, (x.mean(), y.mean()), xytext=offsets.get(label, (4, 3)), textcoords="offset points",
-                    fontsize=6.5, color=INK)
-    ax.set_xlim(left=12.0)
+        ax.annotate(label, (x.mean(), y.mean()), xytext=label_at[label], textcoords="data", fontsize=6.5,
+                    color=INK, va="center",
+                    arrowprops=dict(arrowstyle="-", color=MUTED, lw=0.5, shrinkA=1, shrinkB=3)
+                    if label in leader else None)
+    ax.set_xlim(11.0, 32.5)
+    ax.set_ylim(95, 430)
     ax.set_xlabel("Mean delay (s)  → worse")
     ax.set_ylabel("Max delay (s)  → worse")
     save(fig, "fig3_tradeoff")
@@ -230,7 +236,7 @@ def fig_proposition():
     x = np.array([25, 400])
     ref = mp.iloc[0] * (x / mp.index[0]) ** -0.5
     ax.plot(x, ref, color=MUTED, ls="--", lw=1)
-    ax.text(140, ref[0] * (140 / 25) ** -0.5 * 0.62, "slope −1/2\n(Prop. 1)", color=MUTED, fontsize=6.5)
+    ax.text(130, 230, "slope −1/2\n(Prop. 1)", color=MUTED, fontsize=6.5, ha="left", va="top")
     ax.set_xscale("log")
     ax.set_yscale("log")
     ax.set_xticks([25, 50, 100, 200, 400])
@@ -238,7 +244,7 @@ def fig_proposition():
     ax.minorticks_off()
     ax.set_xlabel("Side-road demand (veh/h per approach)")
     ax.set_ylabel("Max side-road delay (s)")
-    ax.legend(frameon=False, loc="lower left")
+    ax.legend(frameon=False, loc="upper right")
     save(fig, "fig5_proposition")
 
 

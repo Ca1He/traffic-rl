@@ -316,9 +316,9 @@ because unconstrained IPPO is already fairer here; under surge both exceed the t
 \begin{table}[t]
 \centering
 \caption{2$\times$2 grid (local violation rate, $T=90$\,s). RL: mean $\pm$ std over 3 training
-seeds; baselines: mean of 3 evaluation episodes. All methods see asym in training only.}
+seeds; baselines: mean of 3 evaluation episodes. Viol.: violation rate. All methods see asym in training only.}
 \label{tab:grid}
-\resizebox{\columnwidth}{!}{\input{tables/grid_table.tex}}
+{\footnotesize\setlength{\tabcolsep}{2.8pt}\input{tables/grid_table.tex}}
 \end{table}
 
 %===============================================================================
@@ -342,8 +342,10 @@ distributionally robust constraints, larger networks and real demand data.
 \section*{Statement of Contributions}
 This is a single-author project (He Cai, hc3646). It comprises the study design, the
 environment wrappers (scenarios, noisy sensing, max-green enforcement, fairness cost,
-metrics), the baselines, Lagrangian PPO, the 2$\times$2 grid extension, all experiments,
-Proposition~\ref{prop:starve}, and this report.
+metrics), the baselines (Fixed-Time, Webster, Max-Pressure), Lagrangian PPO with its dual
+update, the 2$\times$2 grid extension, all experiments, Proposition~\ref{prop:starve}, and this
+report. It builds on SUMO, sumo-rl (single-intersection environment) and Stable-Baselines3
+(PPO and DQN implementations).
 
 %===============================================================================
 \newpage

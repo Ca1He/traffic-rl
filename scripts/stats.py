@@ -113,19 +113,23 @@ def grid_table():
     df.to_csv(os.path.join(RES, "grid_all.csv"), index=False)
     order = ["Fixed-Time", "Webster", "Max-Pressure", "IPPO", "Lagrangian IPPO (ours)"]
     nl = r" \\"
-    lines = [r"\begin{tabular}{l" + "c" * 2 * len(COLS) + "}", r"\toprule",
-             r" & \multicolumn{4}{c}{asym} & \multicolumn{4}{c}{surge}" + nl,
-             r"\cmidrule(lr){2-5} \cmidrule(lr){6-9}",
-             "Method & " + " & ".join(c[1] for _ in range(2) for c in COLS) + nl, r"\midrule"]
+    # Compact layout so the table stays readable at column width: efficiency and
+    # fairness on the training demand, violation rate under the unseen surge.
+    gcols = [("asym", "mean_delay", "{:.1f}"), ("asym", "max_delay", "{:.0f}"),
+             ("asym", "mean_cost", "{:.3f}"), ("surge", "mean_cost", "{:.3f}")]
+    lines = [r"\begin{tabular}{lcccc}", r"\toprule",
+             r" & \multicolumn{3}{c}{asym (training)} & surge" + nl,
+             r"\cmidrule(lr){2-4} \cmidrule(lr){5-5}",
+             r"Method & Mean (s) & Max (s) & Viol. & Viol." + nl, r"\midrule"]
     for m in order:
         cells = []
-        for scen in ("asym", "surge"):
+        for scen, col, fmt in gcols:
             d = df[(df.method == m) & (df.scenario == scen)]
-            for col, _, _, fmt in COLS:
-                v, sd = d[col].mean(), d[col].std()
-                pm = r"\tiny{$\pm$" + fmt.format(sd) + "}" if len(d) > 1 else ""
-                cells.append(fmt.format(v) + pm)
-        lines.append(f"{m} & " + " & ".join(cells) + nl)
+            v, sd = d[col].mean(), d[col].std()
+            pm = r"\tiny{$\pm$" + fmt.format(sd) + "}" if len(d) > 1 else ""
+            cells.append(fmt.format(v) + pm)
+        shown = m.replace("Lagrangian IPPO", "Lagr. IPPO")
+        lines.append(f"{shown} & " + " & ".join(cells) + nl)
     lines += [r"\bottomrule", r"\end{tabular}"]
     with open(os.path.join(TAB, "grid_table.tex"), "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines))

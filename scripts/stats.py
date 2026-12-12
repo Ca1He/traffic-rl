@@ -108,7 +108,7 @@ def grid_table():
         for f in glob.glob(os.path.join(ROOT, "runs", tag, "ippo_asym_s*", "eval.csv")):
             d = pd.read_csv(f)
             for scen, gg in d.groupby("scenario"):
-                rows.append({"method": label, "scenario": scen, "run": f, **gg[[c for c, *_ in COLS]].mean().to_dict()})
+                rows.append({"method": label, "scenario": scen, "run": os.path.relpath(os.path.dirname(f), ROOT).replace(os.sep, "/"), **gg[[c for c, *_ in COLS]].mean().to_dict()})
     df = pd.DataFrame(rows)
     df.to_csv(os.path.join(RES, "grid_all.csv"), index=False)
     order = ["Fixed-Time", "Webster", "Max-Pressure", "IPPO", "Lagrangian IPPO (ours)"]

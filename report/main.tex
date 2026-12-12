@@ -53,8 +53,8 @@ Lagrangian PPO. On a single intersection the constrained policy meets the target
 decision steps in violation vs.\ a 5\% target and 11.3\% for PPO, $p<0.001$) and lowers the
 maximum delay by 22\% for 1.7\,s of extra mean delay, whereas reward shaping and structural
 max-red rules are either ineffective or fragile to tune. We then test whether the constraint
-\emph{survives distribution shift}. Under an unseen demand surge every method violates the
-target in 23--51\% of steps, and detector failures make this worse. Domain randomization over
+\emph{survives distribution shift}. Under an unseen demand surge every method tuned for the
+nominal demand violates the target in 23--51\% of steps, and detector failures make this worse. Domain randomization over
 the feasible demand region reduces the violation rate under shift by 40\% ($p=0.02$), but an
 expected constraint over a training distribution still gives no per-scenario guarantee.
 Code and results: \url{https://github.com/Ca1He/traffic-rl}.
@@ -112,15 +112,14 @@ $\lambda\ge 0$ \cite{TesslerMM19,RayAA19,StookeAA20}; CPO enforces the constrain
 
 \textbf{Fairness and robustness in RL signal control.} \citet{RaeisL21} penalize the
 squared waiting time in the reward and report tail metrics; \citet{SiddiqueWZ20} optimize a
-Gini welfare over per-lane waits. Closest to us, FAirLight \cite{HaydariAZC25} constrains
-fairness and emissions with off-policy max-entropy RL, and MAPPO-LCE \cite{SatheeshP25}
+Gini welfare over per-lane waits. Closest to us, FAirLight \cite{HaydariAZC25} imposes peak and
+average constraints on fairness and emissions with off-policy max-entropy RL, and MAPPO-LCE \cite{SatheeshP25}
 applies Lagrangian MAPPO to \emph{structural} rules (max green, phase skips). Robustness to
 surges, incidents, sensor noise and missing data was studied by
 \cite{RodriguesA19,TanSS20,MeiLSW23,ShiDLC23}, without fairness.
 \textbf{Our difference:} we constrain the \emph{outcome} (max wait) rather than the signal
 program, compare it head-to-head with shaping and structural constraints, and test whether
 the constraint itself, not only efficiency, survives distribution shift.
-%TODO read FAirLight full text (DOI 10.1145/3676169) and sharpen this sentence if needed.
 
 %===============================================================================
 \section{Approach}\label{sec:method}
@@ -180,7 +179,7 @@ contributing $\lambda_2T^2/2$. The total delay rate is $J(T)=K/T+\lambda_2T/2$.
 (a) Within this policy class, the average-delay-optimal period is
 $T^*=2L\sqrt{\lambda_1/((1-\rho)\lambda_2)}$, so the maximum side-road wait $W_2^*=T^*$
 diverges as $\lambda_2/\lambda_1\to0$ or $\rho\to1$, while the mean delay per vehicle
-$\sqrt{2K\lambda_2}/(\lambda_1+\lambda_2)\to0$.
+$\sqrt{2K\lambda_2}/(\lambda_1+\lambda_2)\to0$ as $\lambda_2\to0$.
 (b) Enforcing $W_2\le T_{\max}<T^*$ increases the mean delay per vehicle by at most
 $2L^2/((1-\rho)T_{\max})$, independently of $\lambda_2$.
 \end{proposition}
@@ -285,7 +284,7 @@ than PPO ($p=0.16$). A constraint satisfied in training gives no guarantee after
 On the training demand the violation rate of Lagrangian PPO rises from 4.5\% to 9.9\% when each
 detector fails with $p=0.3$ at every step, to 16\% under Gaussian noise ($\sigma=0.1$), and to
 21\% when 20\% of the detectors fail for the whole episode, the hardest condition for every
-method. Max-Pressure, in contrast, becomes \emph{less} unfair under dropout (36\%$\to$28\%):
+method. Max-Pressure, in contrast, becomes \emph{less} unfair under dropout (36\% clean, 28--32\% with dropout):
 missing readings break its persistent preference for the main road.
 
 \textbf{Domain randomization.} Training over random demands (per-approach rates
@@ -372,9 +371,10 @@ $J(T_{\max})-J(T^*)=K/T_{\max}+\lambda_2T_{\max}/2-\sqrt{2K\lambda_2}$. Since
 $\lambda_2T_{\max}/2<\lambda_2T^*/2=\sqrt{2K\lambda_2}/2$, the last two terms sum to a negative
 number, so the increase is at most $K/T_{\max}$; per vehicle,
 $K/(T_{\max}(\lambda_1+\lambda_2))\le2L^2/((1-\rho)T_{\max})$. $\square$
-\emph{Numbers for asym:} $L\approx5$\,s, $\rho\approx0.39$, $T^*\approx26$\,s and a price-of-fairness
-bound of $0.9$\,s/veh for $T_{\max}=90$\,s. The fluid model ignores min-green, stochastic
-arrivals and left-turn phases, so it predicts scaling, not absolute waits.
+\emph{Numbers for asym:} $L\approx5$\,s, $\rho\approx0.39$, $T^*\approx26$\,s, so in the fluid model a
+90\,s limit would not even bind; the much longer waits seen in SUMO come from what the model
+ignores (min-green, stochastic arrivals, left-turn phases). The model predicts the scaling with
+$\lambda_2$, not absolute waits.
 \textbf{Hyperparameters.} PPO: lr $3\cdot10^{-4}$, 720 steps per rollout, batch 180, 10 epochs,
 $\gamma=0.99$, GAE $\lambda=0.95$, clip 0.2, entropy 0.01, MLP $[64,64]$.
 DQN: lr $10^{-3}$, buffer 50k, batch 64, target update 500, $\epsilon$: 1$\to$0.02 over 20\%.

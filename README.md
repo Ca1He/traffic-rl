@@ -52,3 +52,6 @@ Decisions are taken every `delta_time` = 5 s, so fixed-time greens are effective
 to the decision grid (e.g. 30 s and 31.5 s greens behave identically).
 Note on the grid: `runs/grid1500-lag` used the trip-level waiting time as cost (did not converge,
 kept as a negative result); `runs/gridlocal-lag` uses the per-intersection local wait.
+
+## License
+MIT, see `LICENSE`.

@@ -122,7 +122,7 @@ detector; it selects one of four green phases (3\,s yellow on change, 10\,s min 
 decrease in cumulative waiting time \cite{sumorl}.
 
 \textbf{Fairness constraint.} Let $W_t$ be the largest accumulated waiting time of any vehicle
-on an incoming lane. The per-step cost is $c_t=\mathbb{1}[W_t>T]$ with $T=90$\,s, and we
+on an incoming lane. The per-step cost is $c_t=\mathbf{1}[W_t>T]$ with $T=90$\,s, and we
 require the \emph{violation rate} $J_c(\pi)=\mathbb{E}_\pi[\frac1H\sum_t c_t]\le d=0.05$:
 at most 5\% of decision steps may have a vehicle waiting longer than $T$.
 In a network a vehicle's accumulated wait includes delay suffered upstream, which the local
@@ -130,11 +130,23 @@ signal cannot influence; there we use the wait accumulated \emph{since the vehic
 this intersection}. With trip-level waits the local constraint was unsatisfiable and
 $\lambda$ grew without bound (Sec.~\ref{sec:grid}).
 
-\textbf{Lagrangian PPO.} We run PPO \cite{SchulmanWDRK17} on the penalized reward
-$r_t-\lambda c_t$ with a single critic, as in RCPO \cite{TesslerMM19}. After each rollout of
-720 steps (one hour of traffic) we update $\lambda\gets\mathrm{clip}(\lambda+\eta(\hat J_c-d),0,20)$,
-where $\hat J_c$ is the rollout's violation rate; this dual step is much slower than the PPO
-updates. $\eta=0.05$ overshot ($\lambda\approx1.1$, mean delay doubled); we use $\eta=0.01$.
+\textbf{Lagrangian PPO} (Alg.~\ref{alg:lag}). We run PPO \cite{SchulmanWDRK17} on the penalized
+reward $r_t-\lambda c_t$ with a single critic, as in RCPO \cite{TesslerMM19}, and update
+$\lambda$ once per rollout by projected dual ascent; this dual step is much slower than the
+PPO updates (two time scales). $\eta=0.05$ overshot ($\lambda\approx1.1$, mean delay doubled); we use $\eta=0.01$.
+
+\begin{algorithm}[t]
+\caption{Lagrangian PPO for the max-wait constraint}\label{alg:lag}
+\begin{algorithmic}
+\STATE \textbf{input:} threshold $T$, target $d$, dual step $\eta$, $\lambda\gets0$
+\FOR{each rollout of 720 steps (one hour of traffic)}
+  \STATE collect $(s_t,a_t,r_t,c_t)$ with $c_t=\mathbf{1}[W_t>T]$
+  \STATE PPO update (10 epochs) on penalized rewards $r_t-\lambda c_t$
+  \STATE $\hat J_c\gets\frac{1}{720}\sum_t c_t$;\quad
+         $\lambda\gets\mathrm{clip}\big(\lambda+\eta(\hat J_c-d),\,0,\,\lambda_{\max}\big)$
+\ENDFOR
+\end{algorithmic}
+\end{algorithm}
 
 
 \textbf{Sensing and domain randomization.} All controllers, including Max-Pressure, read
@@ -166,14 +178,22 @@ optimum is $T_{\max}$ and $J(T_{\max})-J(T^*)\le K/T_{\max}$; divide by $\lambda
 Full proof in \texttt{docs/proposition.md} of the repository. The result formalizes a classical observation about priority
 service; we present it as an illustration, not a new theorem.
 
-Sweeping the side-road demand in SUMO with the main road fixed
-at 800\,veh/h, Max-Pressure, which is efficiency-oriented, lets the side-road maximum wait grow
+Fig.~\ref{fig:prop} sweeps the side-road demand in SUMO with the main road fixed
+at 800\,veh/h. Max-Pressure, which is efficiency-oriented, lets the side-road maximum wait grow
 from 281\,s to 747\,s as the side demand falls from 400 to 25\,veh/h, while its mean delay
 \emph{improves} from 23.7\,s to 10.6\,s (log--log slope $-0.36$ vs.\ $-0.5$ predicted; the
 fluid model ignores stochastic arrivals and min-green). Webster, which splits green by
 demand, shows the opposite trend.
 
 %===============================================================================
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\columnwidth]{figures/fig5_proposition.pdf}
+\caption{Proposition~\ref{prop:starve} in SUMO: maximum side-road delay vs.\ side-road demand
+(main road fixed at 800\,veh/h, 5 episodes per point). Dashed: slope $-1/2$ predicted by the fluid model.}
+\label{fig:prop}
+\end{figure}
+
 \section{Experiments}\label{sec:exp}
 \textbf{Setup.} SUMO 1.28 \cite{LopezBBEFHLRWW18} via sumo-rl \cite{sumorl}; a 4-arm
 intersection with two lanes per arm (through+right, left), 3600\,s episodes and Poisson-like
@@ -233,7 +253,15 @@ $\alpha=5$ still violates in 14\% of steps and $\alpha=20$ destabilizes training
 A fixed penalty works only near the $\lambda$ that the dual update finds by itself; ten times
 that value raises the mean delay from 19\,s to 32\,s. A structural max-red rule with
 $R=90$\,s reaches a lower max delay (134\,s) but costs 3.3\,s more mean delay ($p\approx0.05$),
-and $R=60$\,s makes the controller collapse (mean delay 149\,s). 
+and $R=60$\,s makes the controller collapse (mean delay 149\,s). Fig.~\ref{fig:tradeoff}
+summarizes the trade-off.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig3_tradeoff.pdf}
+\caption{Mean vs.\ max delay on asym (mean $\pm$ std). Lower-left is better.}
+\label{fig:tradeoff}
+\end{figure} 
 
 \begin{table}[t]
 \centering

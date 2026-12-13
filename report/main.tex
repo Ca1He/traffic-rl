@@ -32,7 +32,7 @@ Columbia University, Fall 2026.}}
 \icmltitle{Do Fairness Constraints Survive Distribution Shift?\\
            Constrained Reinforcement Learning for Traffic Signal Control}
 \begin{icmlauthorlist}
-\icmlauthor{He Cai}{cu}
+\icmlauthor{He Cai (UNI: hc3646)}{cu}
 \end{icmlauthorlist}
 \icmlaffiliation{cu}{Department of Electrical Engineering, Columbia University, New York, USA}
 \icmlcorrespondingauthor{He Cai}{hc3646@columbia.edu}
@@ -64,16 +64,15 @@ Code and results: \url{https://github.com/Ca1He/traffic-rl}.
 \section{Introduction}
 Signalized intersections are a classic sequential decision problem, and deep RL controllers
 outperform fixed-time plans in simulation
-\cite{WeiZYL18,WeiCZWGXL19,WeiXZZZCZZXL19}. Almost all of them optimize an
+\cite{WeiZYL18,WeiCZWGXL19}. Almost all of them optimize an
 \emph{average} efficiency signal such as cumulative waiting time, queue length or pressure.
 An average can hide a long tail: a controller may keep the main road flowing and the mean
 delay low while a few side-road drivers wait for minutes (Fig.~\ref{fig:teaser}).
 Maximum-red limits in conventional signal timing exist to prevent exactly this.
 
 Fairness in RL signal control has been addressed by reshaping the reward
-\cite{RaeisL21}, by multi-objective welfare functions \cite{SiddiqueWZ20},
-and recently by constraints \cite{HaydariAZC25,SatheeshP25}. Separately, RL controllers are
-known to be brittle to sensor failures and demand changes \cite{RodriguesA19,TanSS20,MeiLSW23}.
+\cite{RaeisL21} and, recently, by constraints \cite{HaydariAZC25,SatheeshP25}. Separately, RL controllers are
+known to be brittle to sensor failures and demand changes \cite{RodriguesA19,MeiLSW23}.
 The two questions are rarely studied together, yet a fairness guarantee obtained in training
 is only useful if it still holds when traffic or sensors change. We are not aware of work
 that evaluates this.
@@ -97,20 +96,19 @@ remedy (Sec.~\ref{sec:robust}).
 $C_0=(1.5L+5)/(1-Y)$ and splits green by critical flow ratios \cite{Webster58}.
 Max-Pressure serves the phase with the largest upstream-minus-downstream queue and is
 throughput-optimal \cite{Varaiya13}, but stability says nothing about how long an individual
-vehicle waits. RL controllers such as IntelliLight \cite{WeiZYL18}, PressLight
-\cite{WeiCZWGXL19} and CoLight \cite{WeiXZZZCZZXL19} use DQN variants with efficiency rewards.
+vehicle waits. RL controllers such as IntelliLight \cite{WeiZYL18} and PressLight
+\cite{WeiCZWGXL19} use DQN variants with efficiency rewards.
 
 \textbf{Constrained RL.} A constrained MDP maximizes $J_r(\pi)=\mathbb{E}_\pi[\sum_t r_t]$
 subject to $J_c(\pi)\le d$ \cite{Altman99}; Lagrangian methods alternate policy improvement on
 $r-\lambda c$ with dual ascent on $\lambda\ge 0$ \cite{TesslerMM19}.
 
 \textbf{Fairness and robustness in RL signal control.} \citet{RaeisL21} penalize the
-squared waiting time in the reward and report tail metrics; \citet{SiddiqueWZ20} optimize a
-Gini welfare over per-lane waits. Closest to us, FAirLight \cite{HaydariAZC25} imposes peak and
+squared waiting time in the reward and report tail metrics. Closest to us, FAirLight \cite{HaydariAZC25} imposes peak and
 average constraints on fairness and emissions with off-policy max-entropy RL, and MAPPO-LCE \cite{SatheeshP25}
 applies Lagrangian MAPPO to \emph{structural} rules (max green, phase skips). Robustness to
 surges, sensor noise and missing data was studied
-\cite{RodriguesA19,TanSS20,MeiLSW23}, without fairness.
+\cite{RodriguesA19,MeiLSW23}, without fairness.
 \textbf{Our difference:} we constrain the \emph{outcome} (max wait) rather than the signal
 program, compare it head-to-head with shaping and structural constraints, and test whether
 the constraint itself, not only efficiency, survives distribution shift.
@@ -166,7 +164,7 @@ $2L^2/((1-\rho)T_{\max})$, independently of $\lambda_2$.
 \emph{Proof sketch.} $J$ is convex with $J'(T^*)=0$ giving (a). For (b) the constrained
 optimum is $T_{\max}$ and $J(T_{\max})-J(T^*)\le K/T_{\max}$; divide by $\lambda_1+\lambda_2\ge\lambda_1$.
 Full proof in \texttt{docs/proposition.md} of the repository. The result formalizes a classical observation about priority
-service \cite{Kleinrock76}; we present it as an illustration, not a new theorem.
+service; we present it as an illustration, not a new theorem.
 
 Sweeping the side-road demand in SUMO with the main road fixed
 at 800\,veh/h, Max-Pressure, which is efficiency-oriented, lets the side-road maximum wait grow
@@ -274,8 +272,7 @@ a worst-case or distributionally robust constraint.
 
 %-------------------------------------------------------------------------------
 \subsection{2$\times$2 grid}\label{sec:grid}
-We train one parameter-shared PPO policy for all four intersections (IPPO
-\cite{YuVVGWBW22}) for 1.5M steps, with E--W as the main road (600\,veh/h) and
+We train one parameter-shared PPO policy for all four intersections (IPPO) for 1.5M steps, with E--W as the main road (600\,veh/h) and
 N--S as the side road (150\,veh/h). With the trip-level wait as cost, $\lambda$ kept rising
 (0.55 after 1.5M steps, violation rate stuck at 11\%) because downstream signals were charged
 for upstream delay; with the local wait it converges ($\lambda\approx0.09$).

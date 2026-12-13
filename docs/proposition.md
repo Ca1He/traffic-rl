@@ -1,6 +1,6 @@
 # Proposition 1: average-delay-optimal control starves low-demand approaches
 
-Illustrative result for the report (Section 3) — full proof goes to the supplementary material.
+Illustrative result for the report (Section 3) — the report gives a proof sketch; this file has the full proof.
 It is an EOQ-style (economic order quantity) argument in a deterministic fluid model; it is
 **not** claimed as a new theorem: it formalizes the folklore that delay-minimizing priority
 service starves low-priority classes (cf. Cobham's formula in Kleinrock 1976, Ch. 3).

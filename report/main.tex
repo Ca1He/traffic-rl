@@ -64,16 +64,16 @@ Code and results: \url{https://github.com/Ca1He/traffic-rl}.
 \section{Introduction}
 Signalized intersections are a classic sequential decision problem, and deep RL controllers
 outperform fixed-time plans in simulation
-\cite{WeiZYL18,WeiCZWGXL19,WeiXZZZCZZXL19,ZhengXZFWZLXL19}. Almost all of them optimize an
+\cite{WeiZYL18,WeiCZWGXL19,WeiXZZZCZZXL19}. Almost all of them optimize an
 \emph{average} efficiency signal such as cumulative waiting time, queue length or pressure.
 An average can hide a long tail: a controller may keep the main road flowing and the mean
 delay low while a few side-road drivers wait for minutes (Fig.~\ref{fig:teaser}).
 Maximum-red limits in conventional signal timing exist to prevent exactly this.
 
 Fairness in RL signal control has been addressed by reshaping the reward
-\cite{RaeisL21,YanZBB20,YeDWZWC23}, by multi-objective welfare functions \cite{SiddiqueWZ20},
+\cite{RaeisL21}, by multi-objective welfare functions \cite{SiddiqueWZ20},
 and recently by constraints \cite{HaydariAZC25,SatheeshP25}. Separately, RL controllers are
-known to be brittle to sensor failures and demand changes \cite{RodriguesA19,TanSS20,AultS21,MeiLSW23}.
+known to be brittle to sensor failures and demand changes \cite{RodriguesA19,TanSS20,MeiLSW23}.
 The two questions are rarely studied together, yet a fairness guarantee obtained in training
 is only useful if it still holds when traffic or sensors change. We are not aware of work
 that evaluates this.
@@ -93,30 +93,24 @@ remedy (Sec.~\ref{sec:robust}).
 
 %===============================================================================
 \section{Background and Related Work}
-\textbf{Classical control.} Webster's fixed-time plan sets the cycle to
-$C_0=(1.5L+5)/(1-Y)$ and splits green in proportion to critical flow ratios \cite{Webster58}.
+\textbf{Signal control.} Webster's fixed-time plan sets the cycle to
+$C_0=(1.5L+5)/(1-Y)$ and splits green by critical flow ratios \cite{Webster58}.
 Max-Pressure serves the phase with the largest upstream-minus-downstream queue and is
-throughput-optimal \cite{Varaiya13,TassiulasE92}; stability, however, says nothing about how
-long an individual vehicle waits.
+throughput-optimal \cite{Varaiya13}, but stability says nothing about how long an individual
+vehicle waits. RL controllers such as IntelliLight \cite{WeiZYL18}, PressLight
+\cite{WeiCZWGXL19} and CoLight \cite{WeiXZZZCZZXL19} use DQN variants with efficiency rewards.
 
-\textbf{RL for signal control.} IntelliLight \cite{WeiZYL18}, PressLight \cite{WeiCZWGXL19},
-CoLight \cite{WeiXZZZCZZXL19} and FRAP \cite{ZhengXZFWZLXL19} use DQN variants with
-efficiency rewards; \citet{ZhangWSLDW22} show that well-designed pressure states make even
-simple controllers strong. Surveys and benchmarks: \cite{WeiZGL19survey,AultS21}.
-
-\textbf{Constrained RL.} A constrained MDP (CMDP) maximizes
-$J_r(\pi)=\mathbb{E}_\pi[\sum_t r_t]$ subject to $J_c(\pi)\le d$ \cite{Altman99}.
-Lagrangian methods alternate policy improvement on $r-\lambda c$ with dual ascent on
-$\lambda\ge 0$ \cite{TesslerMM19,RayAA19,StookeAA20}; CPO enforces the constraint per update
-\cite{AchiamHTA17}.
+\textbf{Constrained RL.} A constrained MDP maximizes $J_r(\pi)=\mathbb{E}_\pi[\sum_t r_t]$
+subject to $J_c(\pi)\le d$ \cite{Altman99}; Lagrangian methods alternate policy improvement on
+$r-\lambda c$ with dual ascent on $\lambda\ge 0$ \cite{TesslerMM19}.
 
 \textbf{Fairness and robustness in RL signal control.} \citet{RaeisL21} penalize the
 squared waiting time in the reward and report tail metrics; \citet{SiddiqueWZ20} optimize a
 Gini welfare over per-lane waits. Closest to us, FAirLight \cite{HaydariAZC25} imposes peak and
 average constraints on fairness and emissions with off-policy max-entropy RL, and MAPPO-LCE \cite{SatheeshP25}
 applies Lagrangian MAPPO to \emph{structural} rules (max green, phase skips). Robustness to
-surges, incidents, sensor noise and missing data was studied by
-\cite{RodriguesA19,TanSS20,MeiLSW23,ShiDLC23}, without fairness.
+surges, sensor noise and missing data was studied
+\cite{RodriguesA19,TanSS20,MeiLSW23}, without fairness.
 \textbf{Our difference:} we constrain the \emph{outcome} (max wait) rather than the signal
 program, compare it head-to-head with shaping and structural constraints, and test whether
 the constraint itself, not only efficiency, survives distribution shift.
@@ -138,33 +132,19 @@ signal cannot influence; there we use the wait accumulated \emph{since the vehic
 this intersection}. With trip-level waits the local constraint was unsatisfiable and
 $\lambda$ grew without bound (Sec.~\ref{sec:grid}).
 
-\textbf{Lagrangian PPO} (Alg.~\ref{alg:lag}). We run PPO \cite{SchulmanWDRK17} with GAE
-\cite{SchulmanMLJA16} on the penalized reward $r_t-\lambda c_t$ with a single critic, as in
-RCPO \cite{TesslerMM19}, and update $\lambda$ once per rollout by projected dual ascent.
-The dual step is far slower than the many PPO minibatch updates (two time scales).
-A step size of $\eta=0.05$ overshot ($\lambda\approx1.1$, mean delay doubled); we use $\eta=0.01$.
+\textbf{Lagrangian PPO.} We run PPO \cite{SchulmanWDRK17} on the penalized reward
+$r_t-\lambda c_t$ with a single critic, as in RCPO \cite{TesslerMM19}. After each rollout of
+720 steps (one hour of traffic) we update $\lambda\gets\mathrm{clip}(\lambda+\eta(\hat J_c-d),0,20)$,
+where $\hat J_c$ is the rollout's violation rate; this dual step is much slower than the PPO
+updates. $\eta=0.05$ overshot ($\lambda\approx1.1$, mean delay doubled); we use $\eta=0.01$.
 
-\begin{algorithm}[t]
-\caption{Lagrangian PPO for the max-wait constraint}\label{alg:lag}
-\begin{algorithmic}
-\STATE \textbf{input:} threshold $T$, target $d$, dual step $\eta$, $\lambda\gets0$
-\FOR{each rollout of 720 steps (one hour of traffic)}
-  \STATE collect $(s_t,a_t,r_t,c_t)$ with $c_t=\mathbb{1}[W_t>T]$
-  \STATE PPO update (10 epochs) on penalized rewards $r_t-\lambda c_t$
-  \STATE $\hat J_c\gets\frac{1}{720}\sum_t c_t$;\quad
-         $\lambda\gets\mathrm{clip}\big(\lambda+\eta(\hat J_c-d),\,0,\,\lambda_{\max}\big)$
-\ENDFOR
-\end{algorithmic}
-\end{algorithm}
 
 \textbf{Sensing and domain randomization.} All controllers, including Max-Pressure, read
 traffic through the same detector model: Gaussian noise and dropout with probability $p$
 (redrawn every step, or a fixed set of failed detectors per episode). For domain
 randomization (DR) \cite{TobinFRSZA17} each training episode draws a new demand (per-approach
 rates $\sim U[100,850]$\,veh/h, half the episodes with a change point) and $p\sim U[0,0.3]$.
-We keep only demands with Webster flow ratio $Y\le0.85$: 12\% of unfiltered draws are
-oversaturated ($Y>1$), where no controller can meet any wait constraint, and in our first DR
-runs these samples drove $\lambda$ up without bound.
+We keep only demands with Webster flow ratio $Y\le0.85$ (Sec.~\ref{sec:robust}).
 
 %-------------------------------------------------------------------------------
 \subsection{Why average-optimal control starves the side road}\label{sec:prop}
@@ -185,11 +165,11 @@ $2L^2/((1-\rho)T_{\max})$, independently of $\lambda_2$.
 \end{proposition}
 \emph{Proof sketch.} $J$ is convex with $J'(T^*)=0$ giving (a). For (b) the constrained
 optimum is $T_{\max}$ and $J(T_{\max})-J(T^*)\le K/T_{\max}$; divide by $\lambda_1+\lambda_2\ge\lambda_1$.
-Full proof in the supplement. The result formalizes a classical observation about priority
+Full proof in \texttt{docs/proposition.md} of the repository. The result formalizes a classical observation about priority
 service \cite{Kleinrock76}; we present it as an illustration, not a new theorem.
 
-Fig.~\ref{fig:prop} (supplement) sweeps the side-road demand in SUMO with the main road fixed
-at 800\,veh/h. Max-Pressure, which is efficiency-oriented, lets the side-road maximum wait grow
+Sweeping the side-road demand in SUMO with the main road fixed
+at 800\,veh/h, Max-Pressure, which is efficiency-oriented, lets the side-road maximum wait grow
 from 281\,s to 747\,s as the side demand falls from 400 to 25\,veh/h, while its mean delay
 \emph{improves} from 23.7\,s to 10.6\,s (log--log slope $-0.36$ vs.\ $-0.5$ predicted; the
 fluid model ignores stochastic arrivals and min-green). Webster, which splits green by
@@ -203,12 +183,12 @@ arrivals (60/20/20\% through/left/right). Demands: \emph{balanced} (500\,veh/h p
 \emph{asym} (main 800, side 200) and \emph{surge} (asym, then a 20-min side-road surge to
 700 with the main road at 500, then asym). Saturation flows for Webster were measured in
 SUMO (1630 / 1120\,veh/h for through / left lanes). PPO and DQN come from Stable-Baselines3
-\cite{RaffinHGKED21} (hyperparameters in the supplement). Single-intersection policies are
+\cite{RaffinHGKED21} (hyperparameters in \texttt{configs/base.yaml}). Single-intersection policies are
 trained for 300k steps (800k with domain randomization) with 5 seeds, 3 for ablations.
 Every metric counts \emph{all} vehicles, including those still in the network or not yet
 inserted at the end of the episode, since dropping them would hide exactly the starved
 vehicles. We report mean $\pm$ std over training seeds, each evaluated on 5 held-out
-episodes, and Welch's $t$-test \cite{HendersonIBPPM18}. All experiments together take about
+episodes, and Welch's $t$-test. All experiments together take about
 6 hours on a 16-thread laptop CPU.
 
 \begin{figure}[t]
@@ -250,21 +230,12 @@ PPO: one of its five seeds collapsed late in training, hence its large variance.
 
 \textbf{The constraint is met precisely and cheaply.} Lagrangian PPO reaches a 5.4\% violation
 rate (target 5\%; PPO 11.3\%, $p=0.0009$), reduces the max delay from 194\,s to 152\,s
-($p=0.006$) and raises the mean delay by 1.7\,s; $\lambda$ settles near 0.19
-(Fig.~\ref{fig:training}, supplement). Reward shaping \cite{RaeisL21} is hard to tune:
+($p=0.006$) and raises the mean delay by 1.7\,s; $\lambda$ settles near 0.19. Reward shaping \cite{RaeisL21} is hard to tune:
 $\alpha=5$ still violates in 14\% of steps and $\alpha=20$ destabilizes training (79\%).
 A fixed penalty works only near the $\lambda$ that the dual update finds by itself; ten times
 that value raises the mean delay from 19\,s to 32\,s. A structural max-red rule with
 $R=90$\,s reaches a lower max delay (134\,s) but costs 3.3\,s more mean delay ($p\approx0.05$),
-and $R=60$\,s makes the controller collapse (mean delay 149\,s). Fig.~\ref{fig:tradeoff}
-summarizes the trade-off.
-
-\begin{figure}[t]
-\centering
-\includegraphics[width=\columnwidth]{figures/fig3_tradeoff.pdf}
-\caption{Mean vs.\ max delay on asym (mean $\pm$ std). Lower-left is better.}
-\label{fig:tradeoff}
-\end{figure}
+and $R=60$\,s makes the controller collapse (mean delay 149\,s). 
 
 \begin{table}[t]
 \centering
@@ -287,8 +258,7 @@ detector fails with $p=0.3$ at every step, to 16\% under Gaussian noise ($\sigma
 method. Max-Pressure, in contrast, becomes \emph{less} unfair under dropout (36\% clean, 28--32\% with dropout):
 missing readings break its persistent preference for the main road.
 
-\textbf{Domain randomization.} Training over random demands (per-approach rates
-$U[100,850]$, half with a change point) without filtering did not converge: 12\% of the draws
+\textbf{Domain randomization.} Training over random demands without filtering did not converge: 12\% of the draws
 are oversaturated, no policy can meet the constraint there, and $\lambda$ grew linearly
 (to 2.8 after 800k steps) while the mean delay rose to 26\,s. Restricting the draws to the
 feasible region ($Y\le0.85$) fixes this ($\lambda\approx0.3$--$0.8$, training violation rate
@@ -305,7 +275,7 @@ a worst-case or distributionally robust constraint.
 %-------------------------------------------------------------------------------
 \subsection{2$\times$2 grid}\label{sec:grid}
 We train one parameter-shared PPO policy for all four intersections (IPPO
-\cite{deWittGMMTSW20,YuVVGWBW22}) for 1.5M steps, with E--W as the main road (600\,veh/h) and
+\cite{YuVVGWBW22}) for 1.5M steps, with E--W as the main road (600\,veh/h) and
 N--S as the side road (150\,veh/h). With the trip-level wait as cost, $\lambda$ kept rising
 (0.55 after 1.5M steps, violation rate stuck at 11\%) because downstream signals were charged
 for upstream delay; with the local wait it converges ($\lambda\approx0.09$).
@@ -331,7 +301,7 @@ all methods, including the constrained one, violate the target several-fold, and
 faults make it worse. Domain randomization restricted to feasible demand cuts the violation
 under shift by 40\%, but an expectation constraint cannot give per-scenario guarantees.
 \textbf{Limitations.} One simulator, a single intersection and a 2$\times$2 grid, synthetic
-demand, random rather than adversarial sensor faults \cite{ZhangCXLLBH20}, and a constraint on
+demand, random rather than adversarial sensor faults, and a constraint on
 the expected violation rate rather than a hard per-episode bound. Future work: robust or
 distributionally robust constraints, larger networks and real demand data.
 
@@ -339,62 +309,4 @@ distributionally robust constraints, larger networks and real demand data.
 \bibliography{references}
 \bibliographystyle{icml2026}
 
-\section*{Statement of Contributions}
-This is a single-author project (He Cai, hc3646). It comprises the study design, the
-environment wrappers (scenarios, noisy sensing, max-green enforcement, fairness cost,
-metrics), the baselines (Fixed-Time, Webster, Max-Pressure), Lagrangian PPO with its dual
-update, the 2$\times$2 grid extension, all experiments, Proposition~\ref{prop:starve}, and this
-report. It builds on SUMO, sumo-rl (single-intersection environment) and Stable-Baselines3
-(PPO and DQN implementations).
-
-%===============================================================================
-\newpage
-\appendix
-\onecolumn
-\section{Supplementary material}
-\textbf{Full proof of Proposition~\ref{prop:starve}.}
-\emph{Model.} Two approaches with deterministic fluid arrivals $\lambda_1$ (main) and
-$\lambda_2\ll\lambda_1$ (side), saturation flow $\mu$, $\rho=\lambda_1/\mu<1$, lost time $L$
-per switch. Policy class $\Pi_T$: serve the main road by default; every $T$ seconds make an
-excursion that clears the side-road queue and switches back. For small $\lambda_2$ the
-excursion lasts $\tau\approx2L$ (the side-road service time $\lambda_2T/\mu$ is negligible).
-\emph{Main-road delay.} During an excursion the main-road queue grows to $\lambda_1\tau$ and
-then drains at rate $\mu-\lambda_1$; the area of this triangle is
-$K=\tfrac12\lambda_1\tau\cdot\tau\mu/(\mu-\lambda_1)=\lambda_1\tau^2/(2(1-\rho))=2\lambda_1L^2/(1-\rho)$.
-\emph{Side-road delay.} Side vehicles arrive uniformly over the cycle and wait until the next
-excursion: total delay $\lambda_2T^2/2$ per cycle, and the vehicle arriving just after an
-excursion waits $\approx T$, so the maximum side wait is $W_2=T$.
-\emph{(a)} The delay rate $J(T)=K/T+\lambda_2T/2$ is convex on $T>0$; $J'(T)=-K/T^2+\lambda_2/2=0$
-gives $T^*=\sqrt{2K/\lambda_2}=2L\sqrt{\lambda_1/((1-\rho)\lambda_2)}$, which diverges as
-$\lambda_2/\lambda_1\to0$ or $\rho\to1$. At $T^*$ both terms are equal, $J(T^*)=\sqrt{2K\lambda_2}$,
-and the mean delay per vehicle $J(T^*)/(\lambda_1+\lambda_2)\to0$ as $\lambda_2\to0$.
-\emph{(b)} For $T_{\max}<T^*$, convexity puts the constrained minimizer at $T_{\max}$, and
-$J(T_{\max})-J(T^*)=K/T_{\max}+\lambda_2T_{\max}/2-\sqrt{2K\lambda_2}$. Since
-$\lambda_2T_{\max}/2<\lambda_2T^*/2=\sqrt{2K\lambda_2}/2$, the last two terms sum to a negative
-number, so the increase is at most $K/T_{\max}$; per vehicle,
-$K/(T_{\max}(\lambda_1+\lambda_2))\le2L^2/((1-\rho)T_{\max})$. $\square$
-\emph{Numbers for asym:} $L\approx5$\,s, $\rho\approx0.39$, $T^*\approx26$\,s, so in the fluid model a
-90\,s limit would not even bind; the much longer waits seen in SUMO come from what the model
-ignores (min-green, stochastic arrivals, left-turn phases). The model predicts the scaling with
-$\lambda_2$, not absolute waits.
-\textbf{Hyperparameters.} PPO: lr $3\cdot10^{-4}$, 720 steps per rollout, batch 180, 10 epochs,
-$\gamma=0.99$, GAE $\lambda=0.95$, clip 0.2, entropy 0.01, MLP $[64,64]$.
-DQN: lr $10^{-3}$, buffer 50k, batch 64, target update 500, $\epsilon$: 1$\to$0.02 over 20\%.
-Lagrangian: $d=0.05$, $\eta=0.01$, $\lambda_{\max}=20$. Grid PPO: batch 720.
-\textbf{Reproduction.} \texttt{README.md} in the repository lists one command per table and figure.
-
-\begin{figure}[h]
-\centering
-\includegraphics[width=0.5\textwidth]{figures/fig5_proposition.pdf}
-\caption{Proposition~\ref{prop:starve} in SUMO: maximum side-road delay vs.\ side-road demand
-(main road fixed at 800\,veh/h, 5 episodes per point). Dashed: slope $-1/2$ predicted by the fluid model.}
-\label{fig:prop}
-\end{figure}
-\begin{figure}[h]
-\centering
-\includegraphics[width=0.9\textwidth]{figures/fig2_training.pdf}
-\caption{Training on asym (mean $\pm$ std over 5 seeds). Left: violation rate of PPO and Lagrangian PPO.
-Right: Lagrange multiplier $\lambda$.}
-\label{fig:training}
-\end{figure}
 \end{document}
